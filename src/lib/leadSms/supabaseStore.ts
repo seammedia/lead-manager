@@ -1,3 +1,4 @@
+import { salesBlocked } from "@/lib/leadSms/suppression";
 // Supabase implementation of the lead texting Store (service role, server side only)
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -40,6 +41,7 @@ export function supabaseStore(db: SupabaseClient): Store {
         .filter((l) => (seen.has(l.id) ? false : (seen.add(l.id), true)));
     },
     async emailReplyStatus(leadId) {
+      if (await salesBlocked(db, leadId)) return "opted_out";
       const { data } = await db.from("lead_enrichments").select("status").eq("lead_id", leadId).order("created_at", { ascending: false }).limit(1);
       return (data?.[0]?.status as string | undefined) ?? null;
     },
@@ -65,8 +67,8 @@ export function supabaseStore(db: SupabaseClient): Store {
       return (data as SmsEvent[] | null) ?? [];
     },
     async isOptedOut(e164) {
-      const { data } = await db.from("sms_optouts").select("phone").eq("phone", e164).maybeSingle();
-      return Boolean(data);
+      const { data, error } = await db.from("sms_optouts").select("phone").eq("phone", e164).maybeSingle();
+      return Boolean(error || data);
     },
     async addOptOut(e164, leadId, source) {
       await db.from("sms_optouts").upsert({ phone: e164, lead_id: leadId, source }, { onConflict: "phone", ignoreDuplicates: true });

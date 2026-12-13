@@ -43,11 +43,11 @@ export async function POST(request: NextRequest) {
 
   const testId = request.nextUrl.searchParams.get("followup_test");
   if (testId) {
-    const { data: row } = await getServiceSupabase().from("lead_enrichments").select("id, form, facts, gmail_thread_id, gmail_message_id, email_subject").eq("id", testId).single();
+    const { data: row } = await getServiceSupabase().from("lead_enrichments").select("id, lead_id, form, facts, gmail_thread_id, gmail_message_id, email_subject").eq("id", testId).single();
     if (!row || !String((row.form as { email?: string }).email).includes("+guide-test@")) {
       return NextResponse.json({ error: "Test addresses only" }, { status: 400 });
     }
-    await sendGuideFollowUp(await getGmail(), row);
+    if (!await sendGuideFollowUp(await getGmail(), row)) return NextResponse.json({ ok: false }, { status: 409 });
     return NextResponse.json({ ok: true });
   }
 

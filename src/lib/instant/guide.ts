@@ -1,3 +1,4 @@
+import { salesBlocked } from "@/lib/leadSms/suppression";
 // Sends the free guide to someone who asked for it on the website, and tells Heath to call them.
 
 import { getServiceSupabase } from "@/lib/supabase";
@@ -185,18 +186,22 @@ export function guideFollowUp(form: InstantLeadForm, kind: GuideKind = "social")
   ].join("\n");
 }
 
-type GuideRow = { id: string; form: unknown; facts: unknown; gmail_thread_id: string | null; gmail_message_id: string | null; email_subject?: string | null };
+type GuideRow = { lead_id: string | null; id: string; form: unknown; facts: unknown; gmail_thread_id: string | null; gmail_message_id: string | null; email_subject?: string | null };
 
 export async function sendGuideFollowUp(ctx: GmailContext, row: GuideRow) {
   if (!row.gmail_thread_id || !row.gmail_message_id) throw new Error("No thread to follow up in");
   const form = row.form as InstantLeadForm;
   const db = getServiceSupabase();
   const now = new Date().toISOString();
+  if (!row.lead_id || !form.email || await salesBlocked(db, row.lead_id, form.email, form.phone)) return false;
   // Marked first: a failed send is flagged rather than retried every 10 minutes
   const facts = { ...((row.facts as Record<string, unknown> | null) ?? {}), guide_followup_at: now };
-  await db.from("lead_enrichments").update({ facts, updated_at: now }).eq("id", row.id);
+  const claim = await db.from("lead_enrichments").update({ facts, updated_at: now })
+    .eq("id", row.id).eq("status", "sent").is("facts->>guide_followup_at", null).select("id").maybeSingle();
+  if (claim.error || !claim.data) return false;
   const kind = kindOfSubject(row.email_subject);
   await sendInThread(ctx, form.email, `Re: ${GUIDES[kind].subject}`, guideFollowUp(form, kind), row.gmail_thread_id, row.gmail_message_id);
+  return true;
 }
 
 function isBusinessHours() {
@@ -225,8 +230,7 @@ export async function sendDueGuideFollowUps(ctx: GmailContext) {
     const { data: lead } = await db.from("leads").select("stage, archived, notes").eq("id", row.lead_id).single();
     if (!lead || lead.archived || lead.stage !== "contacted_1" || isQuickJobLead(lead.notes)) continue;
     try {
-      await sendGuideFollowUp(ctx, row);
-      sent++;
+      if (await sendGuideFollowUp(ctx, row)) sent++;
     } catch (err) {
       const form = row.form as InstantLeadForm;
       console.error("[guide] follow-up failed", row.id, err);

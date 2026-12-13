@@ -1,3 +1,4 @@
+import { salesBlocked } from "@/lib/leadSms/suppression";
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { listEmails, sendEmail, refreshAccessToken } from "@/lib/gmail";
@@ -153,6 +154,7 @@ Thanks,
 
 Heath`;
 
+        if (!lead.email || await salesBlocked(supabase, lead.id, lead.email)) continue;
         console.log(`[Follow-up Cron] Sending follow-up to ${lead.name}`);
 
         await sendEmail(
