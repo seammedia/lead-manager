@@ -1215,3 +1215,21 @@ const currentPeriodLeads = leads.filter((lead) => {
 ## License
 
 Copyright 2025 Seam Media. All rights reserved.
+
+## 15 December 2026 | Social media enquiry emails
+
+The social manager form previously quoted $140/week + GST to everyone, even enquiries under $250/month. That is about $607/month before GST. A quiet overnight inbox alone tells us little about lead quality.
+
+For new social-manager submissions via /api/leads/guide, match the website's monthly OFFER_BUDGETS in src/lib/instant/socialManagerCopy.ts.
+
+- Under $250 gets the $199/month social option and a sample post question.
+- $250 to $500 gets $499/month Foundation with enquiry tracking.
+- $500 to $1,000 gets $140/week + GST management with weekly reporting.
+- Both $1,000+ bands get a personalised strategy question without a fixed quote.
+- Just looking, missing or unfamiliar answers get a price-free overview question. Update the mapping and tests together if the website labels change.
+
+Use one question and email first. Keep the public weekly price link out of lower-tier replies. Preserve opt-outs, qualification, draft/auto mode and existing lead history. Record the proposed offer in new lead notes and the actual template plan on the enrichment. Separate callback alerts can reflect a second action by the same contact. Reconcile before following up. No automatic second email or retroactive send. Guide downloads, legacy Meta instant forms and other offers have separate handlers.
+
+For personal follow-ups, check the original thread, consent and budget. Compare a visible contact address with the actual mailto target. Mention a mismatch conditionally because forwarding may be intentional. Offer a practical fix and relevant examples. Track replies, qualified conversations and paid sign-ups separately by offer.
+
+Verification before release: 46 tests passed including eight social reply cases, TypeScript and scoped lint clean. Check production with authenticated POST /api/leads/guide?dry_run=1 using fictional details only. A preview confirms copy, not inbox delivery. Verify the next genuine submission against the recorded plan and sent thread. Rollback by reverting this change or restoring production dpl_DzbDVTipTdsStacGRtgrSwAAfUSg (e8af56c). Preserve STOP protections.

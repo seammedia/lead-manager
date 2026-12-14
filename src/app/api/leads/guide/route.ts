@@ -6,7 +6,8 @@ import { GUIDES, guideFollowUp, guideMessages, processGuideLead, qualifierNote, 
 import { processSmartWebsiteLead, smartWebsiteMessages } from "@/lib/instant/smartWebsite";
 import { processWebsiteOfferLead, websiteOfferMessages } from "@/lib/instant/websiteOffer";
 import { FINANCE_CHECK, HIGH_BUDGET_FLAG, isHighBudget } from "@/lib/instant/websiteOfferCopy";
-import { processSocialManagerLead, socialManagerMessages } from "@/lib/instant/socialManager";
+import { processSocialManagerLead } from "@/lib/instant/socialManager";
+import { socialManagerMessages, socialOffer } from "@/lib/instant/socialManagerCopy";
 import { processQuickJobLead } from "@/lib/instant/quickJob";
 import { QUICK_JOB_PLAN, looksLikeFinanceBroker, quickJobAlert, quickJobMessages, quickJobNextAction, quickJobNote, readQuickJob } from "@/lib/instant/quickJobCopy";
 import { leadSmsEngine } from "@/lib/leadSms";
@@ -22,7 +23,7 @@ import { leadSmsEngine } from "@/lib/leadSms";
 //       offer: "website-offer" (from /website-offer, 17 Nov 2026) sends the website offer reply, with industry, budget,
 //       trade and website.
 //       offer: "social-manager" (from /social-media-manager, 19 Nov 2026) sends the social media manager reply
-//       (Foundation, $140 a week + GST), with industry, budget, trade, website and social (their Instagram or Facebook page).
+//       (budget-based reply), with industry, budget, trade, website and social (their Instagram or Facebook page).
 //       offer: "quick-job" (from /quick-jobs, 25 Nov 2026) sends the one-off job reply, with job, budget, timing,
 //       website and details. No guide, package or SMS follow-up.
 // Query: ?dry_run=1 returns the emails and text without saving or sending anything.
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = getServiceSupabase();
-  const summary = [quickJob ? quickJobNote(quickJob, finance) : smart ? "Asked about the Smart Website ($99 a week)" : websiteOffer ? "Asked about the website offer" : socialManager ? "Asked about the social media manager (Foundation, $140 a week)" : GUIDES[kind].summary, !smart && !quickJob && qualifierNote(qual), social && `Social: ${social}`, utm.campaign && `Campaign: ${utm.campaign}`, utm.ad && `Ad: ${utm.ad}`].filter(Boolean).join(" | ");
+  const summary = [quickJob ? quickJobNote(quickJob, finance) : smart ? "Asked about the Smart Website ($99 a week)" : websiteOffer ? "Asked about the website offer" : socialManager ? `Social media enquiry. Suggested offer: ${socialOffer(qual.budget).plan}` : GUIDES[kind].summary, !smart && !quickJob && qualifierNote(qual), social && `Social: ${social}`, utm.campaign && `Campaign: ${utm.campaign}`, utm.ad && `Ad: ${utm.ad}`].filter(Boolean).join(" | ");
 
   const { data: existing } = await supabase.from("leads").select("id, notes").eq("email", form.email).order("created_at", { ascending: false }).limit(1);
   let leadId = existing?.[0]?.id as string | undefined;
@@ -105,7 +106,7 @@ export async function POST(request: NextRequest) {
         owner: "Heath",
         conversion_probability: 30,
         notes: summary,
-        ...(quickJob ? { next_action: quickJobNextAction(quickJob, finance) } : websiteOffer && isHighBudget(qual.budget) ? { next_action: `${HIGH_BUDGET_FLAG}: top budget band (${qual.budget}). The reply is held as a Gmail draft, not sent. Look at the business and decide whether to call. ${FINANCE_CHECK}` } : qual.qualified === false ? { next_action: websiteOffer ? "Don't call: not eligible for the website offer (under 10 Google reviews, e-commerce, just looking or under $250 a month). Email only." : socialManager ? "Don't call: just looking or under $250 a month. Social media manager email only." : "Don't call: said just the guide, or under $250 a month. Guide and follow-up emails only." } : {}),
+        ...(quickJob ? { next_action: quickJobNextAction(quickJob, finance) } : websiteOffer && isHighBudget(qual.budget) ? { next_action: `${HIGH_BUDGET_FLAG}: top budget band (${qual.budget}). The reply is held as a Gmail draft, not sent. Look at the business and decide whether to call. ${FINANCE_CHECK}` } : qual.qualified === false ? { next_action: websiteOffer ? "Don't call: not eligible for the website offer (under 10 Google reviews, e-commerce, just looking or under $250 a month). Email only." : socialManager ? "Social media enquiry. Email only, do not call." : "Don't call: said just the guide, or under $250 a month. Guide and follow-up emails only." } : {}),
         instant_flow: true,
         archived: false,
       })
