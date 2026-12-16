@@ -26,6 +26,7 @@ interface EmailMessage {
 }
 
 const stages: { value: LeadStage; label: string }[] = [
+  { value: "pending_contact", label: "Awaiting first email" },
   { value: "contacted_1", label: "Contacted 1" },
   { value: "contacted_2", label: "Contacted 2" },
   { value: "called", label: "Called" },

@@ -72,7 +72,7 @@ export async function POST() {
               email: parsedLead.email,
               phone: parsedLead.phone,
               company: parsedLead.company || "Unknown",
-              stage: "contacted_1",
+              stage: "pending_contact",
               source: "meta_ads",
               owner: "Heath",
               conversion_probability: 30,

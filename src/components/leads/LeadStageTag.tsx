@@ -13,6 +13,7 @@ interface LeadStageTagProps {
 }
 
 const stageConfig: Record<LeadStage, { label: string; className: string; dotColor: string }> = {
+  pending_contact: { label: "Awaiting first email", className: "bg-slate-100 text-slate-700", dotColor: "#64748b" },
   contacted_1: {
     label: "Contacted 1",
     className: "bg-yellow-100 text-yellow-700 hover:bg-yellow-200",
@@ -65,7 +66,7 @@ const stageConfig: Record<LeadStage, { label: string; className: string; dotColo
   },
 };
 
-const stageOrder: LeadStage[] = ["contacted_1", "contacted_2", "called", "not_interested", "no_response", "not_qualified", "on_hold", "interested", "onboarding_sent", "converted"];
+const stageOrder: LeadStage[] = ["pending_contact", "contacted_1", "contacted_2", "called", "not_interested", "no_response", "not_qualified", "on_hold", "interested", "onboarding_sent", "converted"];
 
 export function LeadStageTag({ stage, editable = false, onStageChange }: LeadStageTagProps) {
   const [isOpen, setIsOpen] = useState(false);

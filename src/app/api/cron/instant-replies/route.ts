@@ -47,12 +47,15 @@ export async function GET(request: NextRequest) {
     try {
       let status = row.status as string;
       if (status === "drafted") {
-        const sent = await ctx.gmail.users.messages.list({ userId: "me", q: `in:sent to:${form.email} after:${after}`, maxResults: 1 });
-        const m = sent.data.messages?.[0];
-        if (m) {
+        const sent = await ctx.gmail.users.messages.list({ userId: "me", q: `in:sent to:${form.email} after:${after}`, maxResults: 25 });
+        const m = sent.data.messages?.find(item => item.threadId === row.gmail_thread_id);
+        if (m?.id) {
+          const meta = await ctx.gmail.users.messages.get({ userId: "me", id: m.id, format: "metadata", metadataHeaders: ["To"] });
+          if (!meta.data.internalDate || !meta.data.labelIds?.includes("SENT")) continue;
+          const sentAt = new Date(Number(meta.data.internalDate)).toISOString();
           const now = new Date().toISOString();
-          await db.from("lead_enrichments").update({ status: "sent", sent_at: now, gmail_message_id: m.id, gmail_thread_id: m.threadId, updated_at: now }).eq("id", row.id);
-          if (row.lead_id) await db.from("leads").update({ last_contacted: now, updated_at: now }).eq("id", row.lead_id);
+          await db.from("lead_enrichments").update({ status: "sent", sent_at: sentAt, gmail_message_id: m.id, gmail_thread_id: m.threadId, updated_at: now }).eq("id", row.id);
+          if (row.lead_id) await db.from("leads").update({ last_contacted: sentAt, updated_at: now }).eq("id", row.lead_id).or(`last_contacted.is.null,last_contacted.lt.${sentAt}`);
           status = "sent";
           results.markedSent++;
         }
@@ -126,7 +129,7 @@ export async function GET(request: NextRequest) {
       });
       await db.from("lead_enrichments").update({ status: "replied", replied_at: now, pipeline_record_id: added.id, updated_at: now }).eq("id", row.id);
       if (row.lead_id) {
-        await db.from("leads").update({ stage: "interested", updated_at: now }).eq("id", row.lead_id).in("stage", ["contacted_1", "contacted_2", "no_response"]);
+        await db.from("leads").update({ stage: "interested", updated_at: now }).eq("id", row.lead_id).in("stage", ["pending_contact", "contacted_1", "contacted_2", "no_response"]);
       }
       results.replied++;
       await alertHeath(`${business} replied to your email${added.created ? " and is now in the pipeline (Contacted)" : ""}. Reply today.`).catch((err) => console.error("[instant-replies] text failed", err));

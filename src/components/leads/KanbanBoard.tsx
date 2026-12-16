@@ -29,6 +29,7 @@ interface KanbanBoardProps {
 }
 
 const stages: { id: LeadStage; label: string; color: string }[] = [
+  { id: "pending_contact", label: "Awaiting first email", color: "bg-slate-500" },
   { id: "contacted_1", label: "Contacted 1", color: "bg-yellow-500" },
   { id: "contacted_2", label: "Contacted 2", color: "bg-pink-500" },
   { id: "called", label: "Called", color: "bg-purple-500" },

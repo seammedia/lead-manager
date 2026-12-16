@@ -141,7 +141,7 @@ async function processNewLead(leadId: string, pageId: string) {
       email: parsedLead.email,
       phone: parsedLead.phone,
       company: parsedLead.company || "Unknown",
-      stage: "contacted_1",
+      stage: "pending_contact",
       source: "meta_ads",
       owner: "Heath", // Default owner
       conversion_probability: 30, // Default for ad leads

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
+import { introFor } from "@/lib/instant/intro";
+import { isSmartWebsiteLead } from "@/lib/instant/smartWebsite";
 import { normaliseLeadPayload } from "@/lib/instant/form";
 import { autoSendBlockers, prepareEmail, processEnrichment } from "@/lib/instant/run";
 
@@ -50,6 +52,10 @@ export async function POST(request: NextRequest) {
   }
 
   if (request.nextUrl.searchParams.get("dry_run") === "1" || body.dry_run === true || body.dry_run === "true") {
+    const intro = introFor(form);
+    if (intro && !form.previouslyEmailed && !isSmartWebsiteLead(form)) {
+      return NextResponse.json({ email: intro, route: "intro", previewOnly: true });
+    }
     const p = await prepareEmail(form);
     return NextResponse.json({
       form,
@@ -88,7 +94,7 @@ export async function POST(request: NextRequest) {
         email: form.email,
         company: form.company || "",
         phone: form.phone,
-        stage: "contacted_1",
+        stage: "pending_contact",
         source: "meta_ads",
         owner: "Heath",
         conversion_probability: 30,

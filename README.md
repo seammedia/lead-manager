@@ -321,7 +321,7 @@ To automatically import leads from Facebook/Meta Lead Ads:
 
 3. Test the webhook and publish your Zap
 
-**Note**: Leads from Zapier are automatically set to `contacted_1` stage with `last_contacted` timestamp, since Zapier sends the first email.
+**Note**: New Meta enquiries start in pending_contact with no contact date. Migration 015 promotes pending leads on a Gmail sent receipt. A draft is not a send. The ten-minute reconciliation checks the exact Gmail thread and timestamp. In auto mode fresh incomplete Meta enquiries get one short introductory question, subject to suppression, identity and duplicate checks. Check Gmail before retrying an uncertain send.
 
 ### 6. Automated Follow-up Cron Setup
 

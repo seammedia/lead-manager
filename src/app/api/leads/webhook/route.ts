@@ -71,13 +71,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Create new lead with defaults for Meta Ads
-    // Stage is "contacted_1" because Zapier sends the first email automatically
+    // Intake is not evidence of an outbound email.
     const newLead = {
       name: body.name,
       email: body.email.toLowerCase(),
       company: body.company || "",
       phone: body.phone || null,
-      stage: "contacted_1" as const,
+      stage: "pending_contact" as const,
       source: body.source || "meta_ads" as const,
       owner: body.owner || "Heath",
       conversion_probability: 20,
@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
       notes: body.notes || null,
       archived: false,
       meta_lead_id: body.meta_lead_id || null,
-      last_contacted: new Date().toISOString(),
+      last_contacted: null,
     };
 
     const { data: lead, error } = await supabase
@@ -127,10 +127,10 @@ export async function GET() {
     required_fields: ["name", "email"],
     optional_fields: ["company", "phone", "notes", "meta_lead_id", "owner", "source"],
     defaults: {
-      stage: "contacted_1",
+      stage: "pending_contact",
       source: "meta_ads (if not provided)",
       owner: "Heath (if not provided)",
-      last_contacted: "current timestamp"
+      last_contacted: null
     }
   });
 }

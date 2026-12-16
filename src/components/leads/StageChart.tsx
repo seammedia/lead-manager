@@ -8,6 +8,7 @@ interface StageChartProps {
 }
 
 const stageConfig: Record<LeadStage, { label: string; color: string }> = {
+  pending_contact: { label: "Awaiting first email", color: "#64748b" },
   contacted_1: { label: "Contacted 1", color: "#eab308" },
   contacted_2: { label: "Contacted 2", color: "#ec4899" },
   called: { label: "Called", color: "#a855f7" },
@@ -20,11 +21,12 @@ const stageConfig: Record<LeadStage, { label: string; color: string }> = {
   converted: { label: "Converted", color: "#10b981" },
 };
 
-const stageOrder: LeadStage[] = ["contacted_1", "contacted_2", "called", "not_interested", "no_response", "not_qualified", "on_hold", "interested", "onboarding_sent", "converted"];
+const stageOrder: LeadStage[] = ["pending_contact", "contacted_1", "contacted_2", "called", "not_interested", "no_response", "not_qualified", "on_hold", "interested", "onboarding_sent", "converted"];
 
 export function StageChart({ leads }: StageChartProps) {
   // Count leads by stage
   const stageCounts: Record<LeadStage, number> = {
+    pending_contact: 0,
     contacted_1: 0,
     contacted_2: 0,
     called: 0,

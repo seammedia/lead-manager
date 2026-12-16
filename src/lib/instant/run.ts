@@ -1,6 +1,8 @@
 // Runs the instant lead email for one stored lead: checks, live prices, Claude email, then a Gmail
 // draft (or a send, in auto mode when the email is confident and clean) and a text to Heath.
 
+import { salesBlocked } from "@/lib/leadSms/suppression";
+import { introFor, canIntroduce } from "./intro";
 import { getServiceSupabase } from "@/lib/supabase";
 import { runChecks, type CheckResults } from "./checks";
 import { composeEmail, type ComposeResult } from "./compose";
@@ -99,12 +101,66 @@ export async function processEnrichment(id: string) {
     await touch({ status: "skipped", mode });
     return;
   }
+  const leadId = row.lead_id;
+  const blocked = () => salesBlocked(db, leadId, form.email, form.phone);
+  if (!leadId || await blocked()) {
+    await touch({ status: "skipped", mode, error: "Suppressed or permission unavailable" });
+    return;
+  }
   // Smart Website leads get the $99 reply, not a Foundation/Growth pitch (Heath, 8 Nov 2026)
   if (isSmartWebsiteLead(form)) {
     await processSmartWebsiteLead(id, { source: form.platform, campaign: form.campaignName, ad: form.adName });
     return;
   }
-  await touch({ status: "checking", mode });
+  const claim = await db.from("lead_enrichments").update({ status: "checking", mode })
+    .eq("id", id).eq("status", "received").select("id").maybeSingle();
+  if (claim.error) throw claim.error;
+  if (!claim.data) return;
+  const intro = introFor(form);
+  if (intro && !form.previouslyEmailed) {
+    let attempted = false;
+    try {
+      const lead = await db.from("leads").select("stage,last_contacted,archived,instant_flow,source")
+        .eq("id", leadId).single();
+      if (!lead.data || !canIntroduce(form, lead.data)) {
+        await touch({status: "skipped", error: "Existing contact, excluded form or missing Meta identification"});
+        return;
+      }
+      const ctx = await getGmail();
+      const previous = await ctx.gmail.users.messages.list({userId: "me", q: `{in:sent in:drafts} to:${form.email}`, maxResults: 1});
+      if (previous.data.messages?.length) {
+        await touch({ status: "skipped", error: "Existing Gmail conversation or draft" });
+        return;
+      }
+      const reservation = await db.from("lead_enrichments").update({
+        intro_recipient: form.email.toLowerCase(), email_subject: intro.subject, email_body: intro.body
+      }).eq("id", id).eq("status", "checking").select("id").single();
+      if (reservation.error?.code === "23505") {
+        await touch({ status: "skipped", error: "Introduction already claimed" });
+        return;
+      }
+      if (reservation.error) throw reservation.error;
+      if (await blocked()) {
+        await touch({status:"skipped",error:"Suppressed before dispatch"});
+        return;
+      }
+      const sending = mode === "auto";
+      attempted = true;
+      const m = sending ? await sendNow(ctx,form.email,intro.subject,intro.body)
+        : await createDraft(ctx,form.email,intro.subject,intro.body);
+      if (!m.messageId) throw new Error("Missing Gmail receipt");
+      const now = new Date().toISOString();
+      const receipt = await touch({status: sending ? "sent" : "drafted", sent_at: sending ? now : null,
+        gmail_message_id:m.messageId, gmail_thread_id:m.threadId, gmail_draft_id:"draftId" in m ? m.draftId : null});
+      if (receipt.error) throw receipt.error;
+      await db.from("leads").update({instant_flow:true, updated_at:now}).eq("id",leadId);
+      await alertHeath(`Meta enquiry from ${business}. ${sending ? "Intro sent" : "Intro draft ready in Gmail"}. ${intro.subject}`).catch(()=>null);
+    } catch {
+      await touch({status:"failed",error: attempted ? "Verify Gmail before retrying introduction" : "Introduction checks failed"});
+      await alertHeath(`Check Gmail for ${business} before replying. Intro could not be confirmed.`).catch(()=>null);
+    }
+    return;
+  }
 
   try {
     const p = await prepareEmail(form);
@@ -126,6 +182,10 @@ export async function processEnrichment(id: string) {
       timings: { totalMs: p.ms, checksMs: p.checks.timingsMs, claude: { model: p.composed.model, attempts: p.composed.attempts, usage: p.composed.usage } },
     };
 
+    if (await blocked()) {
+      await touch({status:"skipped",error:"Suppressed before dispatch"});
+      return;
+    }
     if (send) {
       const s = await sendNow(ctx, form.email, e.subject, e.body);
       await touch({ ...common, status: "sent", sent_at: now, gmail_message_id: s.messageId, gmail_thread_id: s.threadId });

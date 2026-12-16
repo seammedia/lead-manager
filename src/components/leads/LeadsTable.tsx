@@ -17,6 +17,7 @@ const stagePriority: Record<LeadStage, number> = {
   not_interested: 4,
   called: 3,
   contacted_2: 2,
+  pending_contact: 0,
   contacted_1: 1,
 };
 import {
