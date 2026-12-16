@@ -1,3 +1,5 @@
+import { confirmation } from "./sampleCopy";
+import { reviewDraft } from "./sampleDraft";
 // Social manager intake only. Keep delivery mode and suppression checks in the shared sender.
 import { getServiceSupabase } from "@/lib/supabase";
 import { alertHeath, createDraft, getGmail, sendNow } from "./deliver";
@@ -13,11 +15,11 @@ export async function processSocialManagerLead(id: string, utm: { source: string
   const touch = (patch: Record<string, unknown>) => db.from("lead_enrichments").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
   const { data: row, error } = await db.from("lead_enrichments").select("id, lead_id, form").eq("id", id).single();
   if (error || !row) throw new Error(`Social manager lead ${id} not found`);
-  const form = row.form as InstantLeadForm;
+  const form = row.form as InstantLeadForm & {sample199?:boolean;handle:string};
   const who = [form.name, form.company].filter(Boolean).join(", ");
   const extra = [qual.industry, qual.budget, form.trade && `Does: ${form.trade}`, form.website && `Site: ${form.website}`, social && `Social: ${social}`, utm.ad && `Ad: ${utm.ad}`].filter(Boolean).join(" | ");
   const callLine = `${form.phone ?? "no number"} | ${form.email}${extra ? ` | ${extra}` : ""}`;
-  const { subject, email, plan } = socialManagerMessages(form, qual);
+  const { subject, email, plan } = form.sample199 ? confirmation(form) : socialManagerMessages(form, qual);
   const now = new Date().toISOString();
 
   try {
@@ -27,6 +29,21 @@ export async function processSocialManagerLead(id: string, utm: { source: string
       return false;
     }
     const ctx = await getGmail();
+    let review = "";
+    if (form.sample199) {
+      const claim=await db.from("lead_enrichments").update({status:"checking"}).eq("id",id).eq("status","received").select("id").maybeSingle();
+      if(!claim.data)return false;
+      try {
+        const draft=await reviewDraft(ctx,form,id);
+        await touch({facts:{sample_draft_id:draft}});
+        review="Sample in Gmail Drafts. Search SM199 review.";
+      } catch {
+        review="Sample generation failed. Prepare manually.";
+      }
+      if(await salesBlocked(db,row.lead_id,form.email,form.phone)) {
+        await touch({status:"skipped",mode});return false;
+      }
+    }
     if (mode === "auto") {
       const s = await sendNow(ctx, form.email, subject, email);
       await touch({ status: "sent", mode, sent_at: now, recommended_plan: plan, email_subject: subject, email_body: email, gmail_message_id: s.messageId, gmail_thread_id: s.threadId });
@@ -36,7 +53,7 @@ export async function processSocialManagerLead(id: string, utm: { source: string
     }
     if (row.lead_id) await db.from("leads").update({ instant_flow: true, last_contacted: mode === "auto" ? now : undefined, updated_at: now }).eq("id", row.lead_id);
     const sent = mode === "auto" ? "Reply emailed" : "Reply is in Drafts";
-    await alertHeath(`Social media manager lead, email first${qual.qualified === false ? ", DON'T CALL" : ""}: ${who}. ${callLine}. ${sent}. ${plan}.`, ctx).catch((err) => console.error("[social-manager] alert failed", err));
+    await alertHeath(`Social media manager lead, email first${qual.qualified === false ? ", DON'T CALL" : ""}: ${who}. ${callLine}. ${sent}. ${plan}. ${review}`, ctx).catch((err) => console.error("[social-manager] alert failed", err));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[social-manager] send failed", id, message);

@@ -19,7 +19,7 @@ export function replyText(raw: string) {
   return cut.split(/\r?\n/).filter((l) => !l.trim().startsWith(">")).join(" ");
 }
 
-export const isOptOut = (text: string) => OPT_OUT.test(text);
+export const isOptOut = (text: string) => /^\s*stop\b/i.test(text) || OPT_OUT.test(text);
 
 // Heath, 2 Nov 2026: a reply alone doesn't make a warm lead ("I don't have a business, I am trying to get
 // paid for looking at ads" went into the pipeline as Contacted). Claude reads the reply first:

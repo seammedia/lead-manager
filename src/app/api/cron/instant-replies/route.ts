@@ -1,3 +1,4 @@
+import {socialFollow} from "@/lib/instant/socialFollow";
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getGmail, alertHeath } from "@/lib/instant/deliver";
@@ -144,5 +145,6 @@ export async function GET(request: NextRequest) {
     return 0;
   });
 
-  return NextResponse.json({ ...results, guideFollowUps });
+  const socialFollowUps=results.errors.length ? 0 : await socialFollow(ctx);
+  return NextResponse.json({ ...results, guideFollowUps, socialFollowUps });
 }

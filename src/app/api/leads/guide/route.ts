@@ -1,3 +1,5 @@
+import { confirmation, sampleCopy } from "@/lib/instant/sampleCopy";
+import { graphic } from "@/lib/instant/sampleDraft";
 import { NextRequest, NextResponse, after } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { normaliseLeadPayload } from "@/lib/instant/form";
@@ -61,7 +63,8 @@ export async function POST(request: NextRequest) {
 
   const smart = body.offer === "smart-website";
   const websiteOffer = body.offer === "website-offer";
-  const socialManager = body.offer === "social-manager";
+  const sample = body.offer === "social-199";
+  const socialManager = sample || body.offer === "social-manager";
   const quickJob = body.offer === "quick-job" ? readQuickJob(body) : null;
   const social = socialManager && typeof body.social === "string" && body.social.trim() ? body.social.trim().slice(0, 200) : null;
   // offer "website-guide" comes from /website-guide (8 Nov 2026): the tradie website guide, leading with the Smart Website
@@ -69,6 +72,11 @@ export async function POST(request: NextRequest) {
   // Industry and monthly budget from the guide forms (10 Nov 2026); qualified "no" means don't call
   const qual = readQualifier(body);
   const form = normaliseLeadPayload(body);
+  const brief = { ...form, handle:social || "" };
+  if (sample && (!form.company || !form.name || !form.trade || !/^@?[a-zA-Z0-9_.]{1,30}$/.test(brief.handle) || /[\r\n]/.test(form.company+form.name+form.trade+form.email) || Math.max(form.company.length,form.trade.length)>90)) {
+    return NextResponse.json({error:"Incomplete brief"},{status:400});
+  }
+  if(sample) qual.qualified=false;
   if (!EMAIL_RE.test(form.email)) {
     return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
   }
@@ -82,6 +90,7 @@ export async function POST(request: NextRequest) {
   };
 
   if (request.nextUrl.searchParams.get("dry_run") === "1") {
+    if(sample) return NextResponse.json({...confirmation(brief),preview:sampleCopy(brief),png:(await graphic(brief)).toString("base64"),sms:null});
     if (quickJob) return NextResponse.json({ form, utm, quickJob, note: quickJobNote(quickJob, finance), alert: quickJobAlert(quickJob, form, utm.ad, "Dry run", finance), ...quickJobMessages(form, quickJob) });
     if (websiteOffer) return NextResponse.json({ form, utm, qual, note: qualifierNote(qual), ...websiteOfferMessages(form, qual) });
     if (socialManager) return NextResponse.json({ form, utm, qual, social, note: qualifierNote(qual), ...socialManagerMessages(form, qual) });
@@ -89,7 +98,7 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = getServiceSupabase();
-  const summary = [quickJob ? quickJobNote(quickJob, finance) : smart ? "Asked about the Smart Website ($99 a week)" : websiteOffer ? "Asked about the website offer" : socialManager ? `Social media enquiry. Suggested offer: ${socialOffer(qual.budget).plan}` : GUIDES[kind].summary, !smart && !quickJob && qualifierNote(qual), social && `Social: ${social}`, utm.campaign && `Campaign: ${utm.campaign}`, utm.ad && `Ad: ${utm.ad}`].filter(Boolean).join(" | ");
+  const summary = [sample ? "Social sample $199/month + GST | Email only" : quickJob ? quickJobNote(quickJob, finance) : smart ? "Asked about the Smart Website ($99 a week)" : websiteOffer ? "Asked about the website offer" : socialManager ? `Social media enquiry. Suggested offer: ${socialOffer(qual.budget).plan}` : GUIDES[kind].summary, !sample && !smart && !quickJob && qualifierNote(qual), social && `Social: ${social}`, utm.campaign && `Campaign: ${utm.campaign}`, utm.ad && `Ad: ${utm.ad}`].filter(Boolean).join(" | ");
 
   const { data: existing } = await supabase.from("leads").select("id, notes").eq("email", form.email).order("created_at", { ascending: false }).limit(1);
   let leadId = existing?.[0]?.id as string | undefined;
@@ -126,7 +135,7 @@ export async function POST(request: NextRequest) {
   // 10 minutes ago mustn't swallow the job), and a second job gets an alert to Heath but not a second email.
   const since = new Date(Date.now() - 30 * 60_000).toISOString();
   const { data: recent } = await supabase.from("lead_enrichments").select("id, recommended_plan, form").eq("lead_id", leadId).gte("created_at", since).order("created_at", { ascending: false }).limit(10);
-  const repeat = quickJob ? recent?.find((r) => r.recommended_plan === QUICK_JOB_PLAN) : recent?.[0];
+  const repeat = quickJob ? recent?.find((r) => r.recommended_plan === QUICK_JOB_PLAN) : sample ? recent?.find(r=>r.form?.sample199) : recent?.[0];
   if (repeat) {
     const before = (repeat.form as { quickJob?: { job?: string; details?: string } } | null)?.quickJob;
     if (quickJob && (before?.job !== quickJob.job || before?.details !== quickJob.details)) {
@@ -135,7 +144,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, duplicate: true, lead_id: leadId });
   }
 
-  const { data: row, error: rowError } = await supabase.from("lead_enrichments").insert({ lead_id: leadId, form: quickJob ? { ...form, quickJob } : form, status: "received", ...(quickJob ? { recommended_plan: QUICK_JOB_PLAN } : {}) }).select("id").single();
+  const { data: row, error: rowError } = await supabase.from("lead_enrichments").insert({ lead_id: leadId, form: sample ? {...brief,sample199:true,measurement:body.measurement==="yes" && !existing?.length && (utm.source==="meta" || utm.source==="fb" || utm.source==="ig" || !!body.fbclid),measurementVersion:"sm199-v1",utm} : quickJob ? { ...form, quickJob } : socialManager ? {...form,managementEnquiry:true} : form, status: "received", ...(quickJob ? { recommended_plan: QUICK_JOB_PLAN } : {}) }).select("id").single();
   if (rowError || !row) {
     console.error("[guide] enrichment insert failed", rowError);
     return NextResponse.json({ error: "Failed to queue lead" }, { status: 500 });
