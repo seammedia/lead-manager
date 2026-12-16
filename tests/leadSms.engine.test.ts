@@ -243,3 +243,18 @@ test("price backfill and the monthly cost report", async () => {
   const months = monthlyCost(s.db.events.map((e) => ({ ...e, created_at: e.created_at! })));
   assert.deepEqual(months, [{ month: "2026-11", leadTexts: 1, alerts: 1, segments: 2, cost: { USD: 0.103 }, unpriced: 0 }]);
 });
+
+test("email only blocks new texts, queued texts and final reminders", async () => {
+  const notes = "Asked for the social media guide | DON'T CALL. Email follow-up only";
+  const s = setup("live", "2026-11-17T10:00:00+11:00");
+  s.db.leads.set("A",blankLead({id:"A",notes}));
+  assert.equal((await s.engine.queueLead("A")).reason,"email only");
+  s.db.leads.set("B",blankLead({id:"B",sms_state:"queued",sms_phone:"+61412345678",sms_due_at:"2026-11-17T09:00:00+11:00",next_action:"Email only."}));
+  s.db.leads.set("C",blankLead({id:"C",notes,sms_state:"sent",sms_count:1,sms_phone:"+61412345678",sms_first_sent_at:"2026-11-12T09:00:00+11:00"}));
+  assert.equal((await s.engine.sendText("C","final")).sent,false);
+  await s.engine.runDue();
+  assert.equal(s.db.leads.get("B")?.sms_state,"stopped");
+  assert.equal(s.db.leads.get("C")?.sms_state,"stopped");
+  assert.equal(s.toLead().length,0);
+  assert.equal(s.toOwner().length,0);
+});

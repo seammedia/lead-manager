@@ -1233,3 +1233,11 @@ Use one question and email first. Keep the public weekly price link out of lower
 For personal follow-ups, check the original thread, consent and budget. Compare a visible contact address with the actual mailto target. Mention a mismatch conditionally because forwarding may be intentional. Offer a practical fix and relevant examples. Track replies, qualified conversations and paid sign-ups separately by offer.
 
 Verification before release: 46 tests passed including eight social reply cases, TypeScript and scoped lint clean. Check production with authenticated POST /api/leads/guide?dry_run=1 using fictional details only. A preview confirms copy, not inbox delivery. Verify the next genuine submission against the recorded plan and sent thread. Rollback by reverting this change or restoring production dpl_DzbDVTipTdsStacGRtgrSwAAfUSg (e8af56c). Preserve STOP protections.
+
+## 17 December 2026 | Meta offer and follow-up checks
+
+Lead Gen #07 - 22.04.24 supplies campaign and ad set but no ad name, form name or budget in recent Zapier payloads. Keep this campaign dedicated to the social offer from $199 a month + GST. Rename or remap before changing its advertised price. Use one business name or handle question to offer a sample, record recommended_plan and skip previous contacts. Do not replay older enquiries. The website manager form still uses budget bands. Social guide emails omit the weekly offer link and the existing 48-hour email asks for a handle. No extra sends or schedule changes.
+
+Guide and social-manager leads start pending until Gmail evidence (migration 015). Check suppression before dispatch. Email-only guide records must not receive new, queued or final texts. Keep the no-call-only rule distinct. Verify next real #07 submission against Gmail, CRM stage and price, then track sample replies, samples delivered, qualified conversations and paid clients by unique lead. Under-$250 website enquiries fire a custom event, so compare paid customers with CRM records separately.
+
+Run npm test, scoped lint, tsc and authenticated dry_run=1 previews. Previous production 851e63b (dpl_9FmL5WKG4Z5cCdraoVrMNvdVTwdN). Prefer reverting copy selectively to preserve suppression and email-only protections.

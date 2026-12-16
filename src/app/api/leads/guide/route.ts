@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
         email: form.email,
         company: form.company || "",
         phone: form.phone,
-        stage: "contacted_1",
+        stage: (socialManager || (!quickJob && !websiteOffer && !smart)) ? "pending_contact" : "contacted_1",
         source: "meta_ads",
         owner: "Heath",
         conversion_probability: 30,
@@ -147,9 +147,9 @@ export async function POST(request: NextRequest) {
     else if (socialManager) await processSocialManagerLead(row.id, utm, qual, social).catch((err) => console.error("[guide] processSocialManagerLead crashed", err));
     else if (smart) await processSmartWebsiteLead(row.id, utm).catch((err) => console.error("[guide] processSmartWebsiteLead crashed", err));
     else {
-      await processGuideLead(row.id, utm, kind, qual).catch((err) => console.error("[guide] processGuideLead crashed", err));
+      const allowText = await processGuideLead(row.id, utm, kind, qual).catch((err) => console.error("[guide] processGuideLead crashed", err));
       // Lead texting (16 Nov 2026): queues the instant text, or does nothing while settings.lead_sms_mode is off
-      if (leadId) await leadSmsEngine().queueLead(leadId).catch((err) => console.error("[guide] lead text queue failed", err));
+      if (allowText && leadId) await leadSmsEngine().queueLead(leadId).catch((err) => console.error("[guide] lead text queue failed", err));
     }
   });
 

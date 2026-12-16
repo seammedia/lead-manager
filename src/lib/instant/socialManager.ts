@@ -3,6 +3,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { alertHeath, createDraft, getGmail, sendNow } from "./deliver";
 import type { InstantLeadForm } from "./form";
 import type { GuideQualifier } from "./guide";
+import { salesBlocked } from "@/lib/leadSms/suppression";
 import { getMode } from "./run";
 
 import { socialManagerMessages } from "./socialManagerCopy";
@@ -21,6 +22,10 @@ export async function processSocialManagerLead(id: string, utm: { source: string
 
   try {
     const mode = await getMode();
+    if (mode === "off" || !row.lead_id || await salesBlocked(db, row.lead_id, form.email, form.phone)) {
+      await touch({ status: "skipped", mode, error: "Disabled, suppressed or permission unavailable" });
+      return false;
+    }
     const ctx = await getGmail();
     if (mode === "auto") {
       const s = await sendNow(ctx, form.email, subject, email);

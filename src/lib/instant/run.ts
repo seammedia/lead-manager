@@ -2,7 +2,7 @@
 // draft (or a send, in auto mode when the email is confident and clean) and a text to Heath.
 
 import { salesBlocked } from "@/lib/leadSms/suppression";
-import { introFor, canIntroduce } from "./intro";
+import { isSocial07, introFor, canIntroduce } from "./intro";
 import { getServiceSupabase } from "@/lib/supabase";
 import { runChecks, type CheckResults } from "./checks";
 import { composeEmail, type ComposeResult } from "./compose";
@@ -117,6 +117,10 @@ export async function processEnrichment(id: string) {
   if (claim.error) throw claim.error;
   if (!claim.data) return;
   const intro = introFor(form);
+  if (isSocial07(form) && form.previouslyEmailed) {
+    await touch({ status: "skipped", error: "Lead Gen #07 already contacted" });
+    return;
+  }
   if (intro && !form.previouslyEmailed) {
     let attempted = false;
     try {
@@ -133,6 +137,7 @@ export async function processEnrichment(id: string) {
         return;
       }
       const reservation = await db.from("lead_enrichments").update({
+        ...(intro.plan ? { recommended_plan: intro.plan } : {}),
         intro_recipient: form.email.toLowerCase(), email_subject: intro.subject, email_body: intro.body
       }).eq("id", id).eq("status", "checking").select("id").single();
       if (reservation.error?.code === "23505") {

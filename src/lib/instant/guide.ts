@@ -86,9 +86,7 @@ export function guideMessages(form: InstantLeadForm, kind: GuideKind = "social",
     "",
     g.tip,
     "",
-    g.rather,
-    g.offer,
-    "",
+    ...(kind === "website" ? [g.rather, g.offer, ""] : []),
     !callOk
       ? "If you'd like a hand with any of it later, just reply to this email."
       : kind === "social"
@@ -99,7 +97,7 @@ export function guideMessages(form: InstantLeadForm, kind: GuideKind = "social",
     "Heath",
   ].join("\n");
   // Preview of the lead text (lib/leadSms), which is sent separately and only when settings.lead_sms_mode allows
-  const sms = firstText({ first: first || "there", kind, dontCall: !callOk, link: null });
+  const sms = callOk ? firstText({ first: first || "there", kind, dontCall: false, link: null }) : null;
   return { subject: g.subject, email, sms };
 }
 
@@ -143,6 +141,10 @@ export async function processGuideLead(id: string, utm: { source: string | null;
 
   try {
     const mode = await getMode();
+    if (mode === "off" || !row.lead_id || await salesBlocked(db, row.lead_id, form.email, form.phone)) {
+      await touch({ status: "skipped", mode, error: "Disabled, suppressed or permission unavailable" });
+      return false;
+    }
     const ctx = await getGmail();
     if (mode === "auto") {
       const s = await sendNow(ctx, form.email, subject, email);
@@ -151,11 +153,12 @@ export async function processGuideLead(id: string, utm: { source: string | null;
       const d = await createDraft(ctx, form.email, subject, email);
       await touch({ status: "drafted", mode, email_subject: subject, email_body: email, gmail_draft_id: d.draftId, gmail_message_id: d.messageId, gmail_thread_id: d.threadId });
     }
-    if (row.lead_id) await db.from("leads").update({ last_contacted: now, updated_at: now }).eq("id", row.lead_id);
+    if (mode === "auto" && row.lead_id) await db.from("leads").update({ last_contacted: now, updated_at: now }).eq("id", row.lead_id);
 
     // Guide leads are texted by the lead texting flow (lib/leadSms, queued from the guide route), not here
     const sent = mode === "auto" ? "Guide emailed" : "Guide email is in Drafts";
     await alertHeath(`${g.label}, ${callOk ? "call them" : "email only, DON'T CALL"}: ${who}. ${callLine}. ${sent}.`, ctx).catch((err) => console.error("[guide] alert failed", err));
+    return mode === "auto" && callOk;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[guide] send failed", id, message);
@@ -167,6 +170,15 @@ export async function processGuideLead(id: string, utm: { source: string | null;
 export function guideFollowUp(form: InstantLeadForm, kind: GuideKind = "social") {
   const g = GUIDES[kind];
   const first = firstName(form);
+  if (kind === "social") {
+    return [
+      `Hi ${first || "there"},`,
+      "One quick idea from page 4 of the guide. Have a look at your Instagram bio and check that a new visitor can tell what you do, where you work and how to enquire.",
+      "Would you like me to suggest a change to your bio? Just reply with your Instagram handle.",
+      "If you'd rather I didn't follow up, just let me know.",
+      "Thanks,\nHeath",
+    ].join("\n\n");
+  }
   return [
     `Hi ${first || "there"},`,
     "",

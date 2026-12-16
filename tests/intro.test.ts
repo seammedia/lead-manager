@@ -18,3 +18,21 @@ test("previous sends, drafts, archived leads and excluded forms cannot get an in
   for(const patch of [{metaLeadId:null},{previouslyEmailed:true},{campaignName:"Guide download"},{helpWithRaw:"STOP"},{email:"invalid"}])
     assert.equal(canIntroduce({...base,...patch},fresh),false);
 });
+
+test("Lead Gen #07 honours the advertised monthly offer with one sample request", () => {
+  for (const platform of ["ig","fb"]) {
+    const form = {...base, platform, campaignName:"Lead Gen #07 - 22.04.24", adsetName:"ADSET #07 - 22.04.24"};
+    assert.ok(canIntroduce(form, fresh));
+    const intro = introFor(form)!;
+    assert.match(intro.body, /start at \$199 a month \+ GST/);
+    assert.match(intro.body, /business name or Instagram handle/);
+    assert.equal(intro.body.split("?").length, 2);
+    assert.doesNotMatch(intro.body, /week|140|235|—/);
+    const complete = introFor({...form, company:"Test Cafe", helpWithRaw:"social media"})!;
+    assert.match(complete.body, /sample post/);
+    assert.doesNotMatch(complete.body, /business name/);
+    assert.equal(canIntroduce({...form,previouslyEmailed:true},fresh),false);
+    assert.equal(canIntroduce({...form,adsetName:"Guide download"},fresh),false);
+    assert.doesNotMatch(introFor({...form,campaignName:"Lead Gen #070"})!.body,/199/);
+  }
+});

@@ -126,9 +126,14 @@ export function createEngine(deps: Deps) {
     }
   }
 
+  function emailOnly(l: SmsLead) {
+    return /\be-?mails?([ -]+follow[ -]?up)?[ -]+only\b|\bno sms\b|\bdo not text\b/i.test([l.notes, l.next_action].join(" "));
+  }
+
   // Why this lead should get no more texts, or null if it's fine to carry on
   async function stopReason(l: SmsLead): Promise<string | null> {
     if (l.sms_state && DONE.includes(l.sms_state)) return `state ${l.sms_state}`;
+    if (emailOnly(l)) return "email only";
     if (l.archived) return "lead archived";
     if (l.stage !== "contacted_1") return `stage changed to ${l.stage}`;
     if (l.sms_replied_at || l.sms_booked_at || l.sms_opted_out_at) return "replied, booked or opted out";
@@ -156,6 +161,7 @@ export function createEngine(deps: Deps) {
       return { ok: false, reason };
     };
     if (isQuickJobLead(l.notes)) return skip("quick job lead, email only");
+    if (emailOnly(l)) return skip("email only");
     const kind = guideKind(l.notes);
     if (!kind) return skip("not a guide lead");
     const mobile = toMobile(l.phone);
@@ -243,6 +249,11 @@ export function createEngine(deps: Deps) {
     for (const lead of await store.activeLeads()) {
       if (m === "test" && !lead.sms_allowed) continue;
       try {
+        if (lead.sms_state === "queued" && emailOnly(lead)) {
+          await store.updateLead(lead.id, { sms_state: "stopped", sms_skip_reason: "email only" }, { sms_state: "queued" });
+          out.stopped++;
+          continue;
+        }
         if (lead.sms_state === "queued") {
           if (lead.sms_due_at && new Date(lead.sms_due_at) <= t) {
             const r = await sendText(lead.id, "first");

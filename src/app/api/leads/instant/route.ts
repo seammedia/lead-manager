@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
-import { introFor } from "@/lib/instant/intro";
+import { isSocial07, introFor } from "@/lib/instant/intro";
 import { isSmartWebsiteLead } from "@/lib/instant/smartWebsite";
 import { normaliseLeadPayload } from "@/lib/instant/form";
 import { autoSendBlockers, prepareEmail, processEnrichment } from "@/lib/instant/run";
@@ -52,6 +52,9 @@ export async function POST(request: NextRequest) {
   }
 
   if (request.nextUrl.searchParams.get("dry_run") === "1" || body.dry_run === true || body.dry_run === "true") {
+    if (isSocial07(form) && form.previouslyEmailed && !isSmartWebsiteLead(form)) {
+      return NextResponse.json({ route: "skipped", previewOnly: true });
+    }
     const intro = introFor(form);
     if (intro && !form.previouslyEmailed && !isSmartWebsiteLead(form)) {
       return NextResponse.json({ email: intro, route: "intro", previewOnly: true });

@@ -7,8 +7,8 @@ export function socialOffer(budget: string | null) {
   switch (budget?.trim()) {
     case "Under $250 a month":
       return {
-        plan: "Social media ($199/month)",
-        offer: "I offer a smaller social media package for $199 a month. I can turn your existing photos and reviews into branded posts with captions for Facebook and Instagram.",
+        plan: "Social media ($199/month + GST)",
+        offer: "My social media packages start at $199 a month + GST. I can turn your existing photos and reviews into branded posts with captions for Facebook and Instagram.",
         question: "Would you like me to send through a couple of sample posts for your business?",
       };
     case "$250 to $500 a month":
